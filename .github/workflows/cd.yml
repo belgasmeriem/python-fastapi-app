@@ -79,6 +79,7 @@ jobs:
     environment: production
     env:
       NAMESPACE: ${{ vars.OPENSHIFT_NAMESPACE }}
+      IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/fastapi-app:${{ needs.docker-build-push.outputs.image_tag }}
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
@@ -93,13 +94,12 @@ jobs:
           chmod 600 ~/.kube/config
           test -s ~/.kube/config || (echo "KUBECONFIG_CONTENT est vide" && exit 1)
           kubectl config current-context
+      - name: Injecter le tag de l'image dans le manifeste
+        run: |
+          sed -i "s|image: .*fastapi-app:.*|image: ${IMAGE}|" k8s/deployment.yml
+          grep -n "image:" k8s/deployment.yml
       - name: Appliquer les manifestes Kubernetes
         run: kubectl apply -f k8s/ -n "$NAMESPACE"
-      - name: Mettre à jour l'image du conteneur
-        run: |
-          kubectl set image deployment/fastapi-deployment \
-            fastapi=${{ secrets.DOCKERHUB_USERNAME }}/fastapi-app:${{ needs.docker-build-push.outputs.image_tag }} \
-            -n "$NAMESPACE"
       - name: Suivre l'état du déploiement (Rollout Status)
         run: kubectl rollout status deployment/fastapi-deployment -n "$NAMESPACE" --timeout=120s
       - name: Vérifier les ressources et test de santé (Smoke Test)
@@ -113,3 +113,6 @@ jobs:
       - name: Afficher l'URL publique
         run: |
           echo "Application : https://$(kubectl get route fastapi-route -n "$NAMESPACE" -o jsonpath='{.spec.host}')"
+      - name: Retour arrière automatique en cas d'échec
+        if: failure()
+        run: kubectl rollout undo deployment/fastapi-deployment -n "$NAMESPACE"
