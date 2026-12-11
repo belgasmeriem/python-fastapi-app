@@ -45,3 +45,36 @@ jobs:
           context: .
           push: false
           tags: fastapi-app:ci
+
+  terraform-validate:
+    name: Terraform validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./terraform
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.0
+      - name: Format check
+        run: terraform fmt -check -recursive
+      - name: Init (sans backend)
+        run: terraform init -backend=false
+      - name: Validate
+        run: terraform validate
+
+  k8s-validate:
+    name: Kubernetes manifests validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Installer kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          sudo mv kubeconform /usr/local/bin/
+      - name: Valider les manifestes
+        run: kubeconform -strict -summary -ignore-missing-schemas k8s/
