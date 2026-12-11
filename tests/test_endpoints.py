@@ -15,3 +15,9 @@ def test_health_ok():
     res = client.get("/health")
     assert res.status_code == 200
     assert res.json() == {"ok": True}
+
+
+def test_medicine():
+    response = client.get("/medicine")
+    assert response.status_code == 200
+    assert response.json() == {"medicine": "paracetamol"}
